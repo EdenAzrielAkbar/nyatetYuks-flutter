@@ -100,12 +100,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'Rp$formatted';
   }
 
-  Future<void> _showAddTransaction() async {
-    final titleController = TextEditingController();
-    final amountController = TextEditingController();
+  Future<void> _showAddTransaction({
+    _Transaction? transaction,
+    int? transactionIndex,
+  }) async {
+    final isEditing = transaction != null;
 
-    bool isIncome = false;
-    String category = 'Makanan';
+    final titleController = TextEditingController(
+      text: transaction?.title ?? '',
+    );
+    final amountController = TextEditingController(
+      text: transaction?.amount.toString() ?? '',
+    );
+
+    bool isIncome = transaction?.isIncome ?? false;
+    String category = transaction?.category ?? (isIncome ? 'Gaji' : 'Makanan');
 
     final result = await showModalBottomSheet<_Transaction>(
       context: context,
@@ -115,7 +124,13 @@ class _HomeScreenState extends State<HomeScreen> {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             final categories = isIncome
-                ? ['Gaji', 'Bonus', 'Freelance', 'Lainnya']
+                ? [
+                    'Gaji',
+                    'Bonus',
+                    'Freelance',
+                    'Lainnya',
+                    if (category == 'Pemasukan') 'Pemasukan',
+                  ]
                 : [
                     'Makanan',
                     'Transportasi',
@@ -155,9 +170,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 22),
-                      const Text(
-                        'Tambah Transaksi',
-                        style: TextStyle(
+                      Text(
+                        isEditing ? 'Edit Transaksi' : 'Tambah Transaksi',
+                        style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
                           color: textDark,
@@ -165,7 +180,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 18),
 
-                      // Jenis transaksi
                       Row(
                         children: [
                           Expanded(
@@ -272,7 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 category: category,
                                 amount: amount,
                                 isIncome: isIncome,
-                                date: DateTime.now(),
+                                date: transaction?.date ?? DateTime.now(),
                               ),
                             );
                           },
@@ -283,9 +297,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               borderRadius: BorderRadius.circular(15),
                             ),
                           ),
-                          child: const Text(
-                            'SIMPAN TRANSAKSI',
-                            style: TextStyle(
+                          child: Text(
+                            isEditing ? 'SIMPAN PERUBAHAN' : 'SIMPAN TRANSAKSI',
+                            style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.5,
                             ),
@@ -307,13 +321,79 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (result != null && mounted) {
       setState(() {
-        _transactions.insert(0, result);
+        if (isEditing &&
+            transactionIndex != null &&
+            transactionIndex >= 0 &&
+            transactionIndex < _transactions.length) {
+          _transactions[transactionIndex] = result;
+        } else if (!isEditing) {
+          _transactions.insert(0, result);
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isEditing
+                ? 'Transaksi berhasil diperbarui'
+                : 'Transaksi berhasil ditambahkan',
+          ),
+          backgroundColor: primary,
+        ),
+      );
+    }
+  }
+
+  Future<void> _showDeleteConfirmation(_Transaction item) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text(
+            'Hapus transaksi?',
+            style: TextStyle(fontWeight: FontWeight.w800, color: textDark),
+          ),
+          content: Text(
+            'Transaksi "${item.title}" akan dihapus secara permanen dari daftar.',
+            style: const TextStyle(color: textMuted, fontSize: 13),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Batal', style: TextStyle(color: textMuted)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+              ),
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete == true && mounted) {
+      setState(() {
+        _transactions.remove(item);
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Transaksi berhasil ditambahkan'),
-          backgroundColor: primary,
+          content: Text('Transaksi berhasil dihapus'),
+          backgroundColor: Colors.redAccent,
         ),
       );
     }
@@ -574,6 +654,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Icon(icon, color: color, size: 21),
           ),
           const SizedBox(width: 12),
+
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,14 +677,61 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            '${item.isIncome ? '+' : '-'}${_rupiah(item.amount)}',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: color,
+
+          const SizedBox(width: 5),
+
+          Flexible(
+            child: Text(
+              '${item.isIncome ? '+' : '-'}${_rupiah(item.amount)}',
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
             ),
+          ),
+
+          PopupMenuButton<String>(
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.more_vert, color: textMuted, size: 21),
+            onSelected: (value) {
+              final index = _transactions.indexOf(item);
+
+              if (index == -1) return;
+
+              if (value == 'edit') {
+                _showAddTransaction(transaction: item, transactionIndex: index);
+              } else if (value == 'delete') {
+                _showDeleteConfirmation(item);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem<String>(
+                value: 'edit',
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_outlined, size: 19, color: primary),
+                    SizedBox(width: 10),
+                    Text('Edit'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem<String>(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.delete_outline,
+                      size: 19,
+                      color: Colors.redAccent,
+                    ),
+                    SizedBox(width: 10),
+                    Text('Hapus', style: TextStyle(color: Colors.redAccent)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
