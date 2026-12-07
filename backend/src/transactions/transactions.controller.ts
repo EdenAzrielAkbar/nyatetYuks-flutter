@@ -6,43 +6,54 @@ import {
   Delete,
   Body,
   Param,
-  Query,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 
 import { TransactionsService } from './transactions.service.js';
 import { CreateTransactionDto } from './dto/create-transaction.dto.js';
 import { UpdateTransactionDto } from './dto/update-transaction.dto.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+
+type AuthenticatedRequest = Request & {
+  user: {
+    userId: string;
+    username: string;
+  };
+};
 
 @Controller('transactions')
+@UseGuards(JwtAuthGuard)
 export class TransactionsController {
   constructor(private readonly transactionsService: TransactionsService) {}
 
   @Post()
-  create(@Body() dto: CreateTransactionDto) {
-    return this.transactionsService.create(dto);
+  create(@Req() req: AuthenticatedRequest, @Body() dto: CreateTransactionDto) {
+    return this.transactionsService.create(req.user.userId, dto);
   }
 
   @Get()
-  findAll(@Query('userId') userId: string) {
-    return this.transactionsService.findAll(userId);
+  findAll(@Req() req: AuthenticatedRequest) {
+    return this.transactionsService.findAll(req.user.userId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @Query('userId') userId: string) {
-    return this.transactionsService.findOne(id, userId);
+  findOne(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.transactionsService.findOne(id, req.user.userId);
   }
 
   @Patch(':id')
   update(
     @Param('id') id: string,
-    @Query('userId') userId: string,
+    @Req() req: AuthenticatedRequest,
     @Body() dto: UpdateTransactionDto,
   ) {
-    return this.transactionsService.update(id, userId, dto);
+    return this.transactionsService.update(id, req.user.userId, dto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string, @Query('userId') userId: string) {
-    return this.transactionsService.remove(id, userId);
+  remove(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.transactionsService.remove(id, req.user.userId);
   }
 }

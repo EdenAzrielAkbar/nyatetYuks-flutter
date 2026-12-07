@@ -9,11 +9,11 @@ export class TransactionsService {
   constructor(private readonly prisma: PrismaService) {}
 
   // CREATE
-  async create(dto: CreateTransactionDto) {
+  async create(userId: string, dto: CreateTransactionDto) {
     const category = await this.prisma.category.findFirst({
       where: {
         id: dto.categoryId,
-        userId: dto.userId,
+        userId,
       },
     });
 
@@ -45,14 +45,6 @@ export class TransactionsService {
 
   // READ ALL
   async findAll(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User tidak ditemukan');
-    }
-
     return this.prisma.transaction.findMany({
       where: {
         category: {
@@ -105,7 +97,7 @@ export class TransactionsService {
   async update(id: string, userId: string, dto: UpdateTransactionDto) {
     await this.findOne(id, userId);
 
-    if (dto.categoryId) {
+    if (dto.categoryId !== undefined) {
       const category = await this.prisma.category.findFirst({
         where: {
           id: dto.categoryId,

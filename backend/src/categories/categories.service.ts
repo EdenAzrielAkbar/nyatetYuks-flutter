@@ -12,9 +12,9 @@ import { UpdateCategoryDto } from './dto/update-category.dto.js';
 export class CategoriesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateCategoryDto) {
+  async create(userId: string, dto: CreateCategoryDto) {
     const user = await this.prisma.user.findUnique({
-      where: { id: dto.userId },
+      where: { id: userId },
     });
 
     if (!user) {
@@ -23,7 +23,7 @@ export class CategoriesService {
 
     const existingCategory = await this.prisma.category.findFirst({
       where: {
-        userId: dto.userId,
+        userId,
         name: dto.name,
         type: dto.type,
       },
@@ -35,7 +35,7 @@ export class CategoriesService {
 
     return this.prisma.category.create({
       data: {
-        userId: dto.userId,
+        userId,
         name: dto.name,
         type: dto.type,
       },
@@ -43,14 +43,6 @@ export class CategoriesService {
   }
 
   async findAll(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User tidak ditemukan');
-    }
-
     return this.prisma.category.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
@@ -73,18 +65,15 @@ export class CategoriesService {
   }
 
   async update(id: string, userId: string, dto: UpdateCategoryDto) {
-    await this.findOne(id, userId);
+    const category = await this.findOne(id, userId);
 
-    const name = dto.name;
-    const type = dto.type;
-
-    if (name !== undefined || type !== undefined) {
+    if (dto.name !== undefined || dto.type !== undefined) {
       const existingCategory = await this.prisma.category.findFirst({
         where: {
           userId,
           id: { not: id },
-          name: name ?? (await this.findOne(id, userId)).name,
-          type: type ?? (await this.findOne(id, userId)).type,
+          name: dto.name ?? category.name,
+          type: dto.type ?? category.type,
         },
       });
 
