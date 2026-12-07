@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum CategoryType {
+  INCOME  @map("income")
+  EXPENSE @map("expense")
+}
+
+model User {
+  id           String @id @default(uuid()) @db.Char(36)
+  fullName     String @map("full_name") @db.VarChar(100)
+  username     String @unique @db.VarChar(50)
+  passwordHash String @map("password_hash") @db.VarChar(255)
+
+  categories Category[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(0)
+
+  @@map("users")
+}
+
+model Category {
+  id     String       @id @default(uuid()) @db.Char(36)
+  userId String       @map("user_id") @db.Char(36)
+  name   String       @db.VarChar(100)
+  type   CategoryType
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions Transaction[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(0)
+
+  @@unique([userId, name, type])
+  @@index([userId])
+  @@map("categories")
+}
+
+model Transaction {
+  id         String   @id @default(uuid()) @db.Char(36)
+  categoryId String   @map("category_id") @db.Char(36)
+  title      String   @db.VarChar(150)
+  amount     Decimal  @db.Decimal(15, 2)
+  date       DateTime @db.Date
+  note       String?  @db.Text
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(0)
+
+  @@index([categoryId])
+  @@index([date])
+  @@map("transactions")
+}
