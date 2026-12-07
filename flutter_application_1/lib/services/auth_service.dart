@@ -1,79 +1,140 @@
 import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
+
+import '../core/network/api_client.dart';
 import '../models/user_model.dart';
 
 class AuthService {
-  static const String _usersKey = 'users';
   static const String _currentUserKey = 'current_user';
+  static const String _tokenKey = 'access_token';
 
-  Future<List<UserModel>> _getAllUsers() async {
-    final prefs = await SharedPreferences.getInstance();
-    final usersJson = prefs.getStringList(_usersKey) ?? [];
-    return usersJson
-        .map((e) => UserModel.fromJson(jsonDecode(e)))
-        .toList();
+  final Dio _dio = ApiClient().dio;
+
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+
+  // Mengambil pesan error dari backend
+  String _getErrorMessage(DioException error) {
+    final responseData = error.response?.data;
+
+    if (responseData is Map) {
+      final message = responseData['message'];
+
+      if (message is List) {
+        return message.join(', ');
+      }
+
+      if (message is String) {
+        return message;
+      }
+    }
+
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError) {
+      return 'Tidak dapat terhubung ke server';
+    }
+
+    return 'Terjadi kesalahan. Silakan coba lagi.';
   }
 
+  // REGISTER
   Future<String?> register({
     required String username,
     required String password,
     required String fullName,
   }) async {
-    final users = await _getAllUsers();
+    try {
+      await _dio.post(
+        '/auth/register',
+        data: {
+          'fullName': fullName,
+          'username': username,
+          'password': password,
+        },
+      );
 
-    if (users.any((u) => u.username == username)) {
-      return 'Username sudah digunakan';
+      return null;
+    } on DioException catch (error) {
+      return _getErrorMessage(error);
     }
-
-    final newUser = UserModel(
-      id: const Uuid().v4(),
-      username: username,
-      password: password,
-      fullName: fullName,
-    );
-
-    final prefs = await SharedPreferences.getInstance();
-    users.add(newUser);
-    await prefs.setStringList(
-      _usersKey,
-      users.map((e) => jsonEncode(e.toJson())).toList(),
-    );
-    return null; // sukses
   }
 
+  // LOGIN
   Future<UserModel?> login({
     required String username,
     required String password,
   }) async {
-    final users = await _getAllUsers();
     try {
-      final user = users.firstWhere(
-        (u) => u.username == username && u.password == password,
+      final response = await _dio.post(
+        '/auth/login',
+        data: {'username': username, 'password': password},
       );
 
+      final responseData = Map<String, dynamic>.from(response.data);
+
+      final token = responseData['accessToken'] as String;
+
+      final userData = Map<String, dynamic>.from(responseData['user']);
+
+      final user = UserModel.fromJson(userData);
+
+      // Simpan JWT
+      await _secureStorage.write(key: _tokenKey, value: token);
+
+      // Simpan profil pengguna tanpa password
       final prefs = await SharedPreferences.getInstance();
+
       await prefs.setString(_currentUserKey, jsonEncode(user.toJson()));
+
       return user;
-    } catch (_) {
-      return null;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401) {
+        return null;
+      }
+
+      throw Exception(_getErrorMessage(error));
     }
   }
 
+  // MENGAMBIL USER YANG SEDANG LOGIN
   Future<UserModel?> getCurrentUser() async {
+    final token = await _secureStorage.read(key: _tokenKey);
+
+    if (token == null || token.isEmpty) {
+      return null;
+    }
+
     final prefs = await SharedPreferences.getInstance();
+
     final userJson = prefs.getString(_currentUserKey);
-    if (userJson == null) return null;
+
+    if (userJson == null) {
+      return null;
+    }
+
     return UserModel.fromJson(jsonDecode(userJson));
   }
 
+  // LOGOUT
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
+
+    await _secureStorage.delete(key: _tokenKey);
     await prefs.remove(_currentUserKey);
   }
 
+  // CEK STATUS LOGIN
   Future<bool> isLoggedIn() async {
-    final user = await getCurrentUser();
-    return user != null;
+    final token = await _secureStorage.read(key: _tokenKey);
+
+    return token != null && token.isNotEmpty;
+  }
+
+  // MENGAMBIL JWT
+  Future<String?> getToken() async {
+    return _secureStorage.read(key: _tokenKey);
   }
 }
