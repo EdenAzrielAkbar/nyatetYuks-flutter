@@ -1,7 +1,9 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-
+import '../services/auth_service.dart';
 import 'login_screen.dart';
+import '../models/category_model.dart';
+import '../services/category_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -33,12 +35,73 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color textDark = Color(0xFF263238);
   static const Color textMuted = Color(0xFF82918F);
 
+  List<CategoryModel> _categories = [];
+  bool _categoriesLoading = true;
+
+  Future<void> _loadCategories() async {
+    try {
+      final categories = await _categoryService.getCategories();
+
+      if (!mounted) return;
+
+      setState(() {
+        _categories = categories;
+        _categoriesLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _categoriesLoading = false;
+      });
+
+      debugPrint('GAGAL MEMUAT KATEGORI: $error');
+    }
+  }
+
+  final CategoryService _categoryService = CategoryService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+    _loadCategories();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await _authService.getProfile();
+
+      if (!mounted) return;
+
+      setState(() {
+        _profileName = profile['fullName'] ?? 'Pengguna';
+        _profileUsername = profile['username'] ?? '';
+        _profileLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _profileName = 'Gagal memuat profil';
+        _profileUsername = '';
+        _profileLoading = false;
+      });
+
+      debugPrint('Gagal mengambil profil: $error');
+    }
+  }
+
   int _selectedIndex = 0;
   String _transactionFilter = 'Semua';
   String _searchQuery = '';
   String _selectedCategory = 'Semua';
   String _statisticsPeriod = 'Mingguan';
-  final String _profileName = 'Pengguna NyatetYukzs';
+  final AuthService _authService = AuthService();
+
+  String _profileName = 'Memuat profil...';
+  String _profileUsername = '';
+  bool _profileLoading = true;
   bool _notificationsEnabled = true;
 
   final List<_Transaction> _transactions = [
@@ -124,25 +187,14 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            final categories = isIncome
-                ? [
-                    'Gaji',
-                    'Bonus',
-                    'Freelance',
-                    'Lainnya',
-                    if (category == 'Pemasukan') 'Pemasukan',
-                  ]
-                : [
-                    'Makanan',
-                    'Transportasi',
-                    'Belanja',
-                    'Tagihan',
-                    'Hiburan',
-                    'Lainnya',
-                  ];
+            final categories = _categories
+                .where((item) => item.type == (isIncome ? 'INCOME' : 'EXPENSE'))
+                .toList();
 
-            if (!categories.contains(category)) {
-              category = categories.first;
+            final categoryNames = categories.map((item) => item.name).toList();
+
+            if (categoryNames.isNotEmpty && !categoryNames.contains(category)) {
+              category = categoryNames.first;
             }
 
             return Padding(
@@ -237,22 +289,34 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 14),
 
                       DropdownButtonFormField<String>(
-                        initialValue: category,
+                        initialValue:
+                            categories.any((item) => item.name == category)
+                            ? category
+                            : null,
                         decoration: _decoration(
                           'Kategori',
                           Icons.category_outlined,
                         ),
+                        hint: Text(
+                          _categoriesLoading
+                              ? 'Memuat kategori...'
+                              : categories.isEmpty
+                              ? 'Belum ada kategori'
+                              : 'Pilih kategori',
+                        ),
                         items: categories.map((item) {
-                          return DropdownMenuItem(
-                            value: item,
-                            child: Text(item),
+                          return DropdownMenuItem<String>(
+                            value: item.name,
+                            child: Text(item.name),
                           );
                         }).toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setSheetState(() => category = value);
-                          }
-                        },
+                        onChanged: categories.isEmpty
+                            ? null
+                            : (value) {
+                                if (value != null) {
+                                  setSheetState(() => category = value);
+                                }
+                              },
                       ),
 
                       const SizedBox(height: 24),
@@ -1771,9 +1835,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 5),
-                    const Text(
-                      'Akun NyatetYukzs',
-                      style: TextStyle(color: Colors.white70, fontSize: 11),
+                    Text(
+                      _profileLoading
+                          ? 'Mengambil data dari server...'
+                          : '@$_profileUsername',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),

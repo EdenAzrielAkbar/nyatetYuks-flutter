@@ -8,6 +8,16 @@ import '../core/network/api_client.dart';
 import '../models/user_model.dart';
 
 class AuthService {
+  Future<Map<String, dynamic>> getProfile() async {
+    try {
+      final response = await _dio.get('/users/me');
+
+      return Map<String, dynamic>.from(response.data);
+    } on DioException catch (error) {
+      throw Exception(_getErrorMessage(error));
+    }
+  }
+
   static const String _currentUserKey = 'current_user';
   static const String _tokenKey = 'access_token';
 
