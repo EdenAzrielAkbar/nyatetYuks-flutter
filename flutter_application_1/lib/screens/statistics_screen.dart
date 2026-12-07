@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction_model.dart';
-import '../services/auth_service.dart';
 import '../services/transaction_service.dart';
 
 class StatisticsScreen extends StatefulWidget {
@@ -14,7 +13,6 @@ class StatisticsScreen extends StatefulWidget {
 
 class _StatisticsScreenState extends State<StatisticsScreen>
     with SingleTickerProviderStateMixin {
-  final _authService = AuthService();
   final _transactionService = TransactionService();
   late TabController _tabController;
 
@@ -37,13 +35,25 @@ class _StatisticsScreenState extends State<StatisticsScreen>
 
   Future<void> _loadData() async {
     setState(() => _loading = true);
-    final user = await _authService.getCurrentUser();
-    if (user == null) return;
-    final data = await _transactionService.getByUser(user.id);
-    setState(() {
-      _transactions = data;
-      _loading = false;
-    });
+
+    try {
+      final data = await _transactionService.getTransactions();
+
+      if (!mounted) return;
+
+      setState(() {
+        _transactions = data;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _loading = false);
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memuat statistik: $e')));
+    }
   }
 
   String _formatCurrency(double value) => NumberFormat.currency(
@@ -70,7 +80,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
       final income = _transactions
           .where(
             (t) =>
-                t.type == 'income' &&
+                t.categoryType == 'INCOME' &&
                 t.date.year == day.year &&
                 t.date.month == day.month &&
                 t.date.day == day.day,
@@ -79,7 +89,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
       final expense = _transactions
           .where(
             (t) =>
-                t.type == 'expense' &&
+                t.categoryType == 'EXPENSE' &&
                 t.date.year == day.year &&
                 t.date.month == day.month &&
                 t.date.day == day.day,
@@ -116,7 +126,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
       final income = _transactions
           .where(
             (t) =>
-                t.type == 'income' &&
+                t.categoryType == 'INCOME' &&
                 t.date.year == now.year &&
                 t.date.month == m,
           )
@@ -124,7 +134,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
       final expense = _transactions
           .where(
             (t) =>
-                t.type == 'expense' &&
+                t.categoryType == 'EXPENSE' &&
                 t.date.year == now.year &&
                 t.date.month == m,
           )
@@ -145,10 +155,10 @@ class _StatisticsScreenState extends State<StatisticsScreen>
     for (int i = 4; i >= 0; i--) {
       final year = now.year - i;
       final income = _transactions
-          .where((t) => t.type == 'income' && t.date.year == year)
+          .where((t) => t.categoryType == 'INCOME' && t.date.year == year)
           .fold(0.0, (sum, t) => sum + t.amount);
       final expense = _transactions
-          .where((t) => t.type == 'expense' && t.date.year == year)
+          .where((t) => t.categoryType == 'EXPENSE' && t.date.year == year)
           .fold(0.0, (sum, t) => sum + t.amount);
 
       result.add(ChartBar(label: '$year', income: income, expense: expense));

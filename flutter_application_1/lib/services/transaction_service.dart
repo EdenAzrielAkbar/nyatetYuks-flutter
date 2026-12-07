@@ -1,51 +1,130 @@
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dio/dio.dart';
+
+import '../core/network/api_client.dart';
 import '../models/transaction_model.dart';
 
 class TransactionService {
-  static const String _transactionsKey = 'transactions';
+  final Dio _dio = ApiClient().dio;
 
-  Future<List<TransactionModel>> _getAll() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getStringList(_transactionsKey) ?? [];
-    return data
-        .map((e) => TransactionModel.fromJson(jsonDecode(e)))
-        .toList();
-  }
+  // GET: Mengambil seluruh transaksi pengguna yang sedang login.
+  Future<List<TransactionModel>> getTransactions() async {
+    try {
+      final response = await _dio.get('/transactions');
 
-  Future<void> _saveAll(List<TransactionModel> list) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-      _transactionsKey,
-      list.map((e) => jsonEncode(e.toJson())).toList(),
-    );
-  }
+      final List<dynamic> data = response.data;
 
-  Future<List<TransactionModel>> getByUser(String userId) async {
-    final all = await _getAll();
-    final list = all.where((t) => t.userId == userId).toList();
-    list.sort((a, b) => b.date.compareTo(a.date));
-    return list;
-  }
-
-  Future<void> add(TransactionModel transaction) async {
-    final all = await _getAll();
-    all.add(transaction);
-    await _saveAll(all);
-  }
-
-  Future<void> update(TransactionModel transaction) async {
-    final all = await _getAll();
-    final index = all.indexWhere((t) => t.id == transaction.id);
-    if (index != -1) {
-      all[index] = transaction;
-      await _saveAll(all);
+      return data
+          .map(
+            (item) =>
+                TransactionModel.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList();
+    } on DioException catch (error) {
+      throw Exception(_getErrorMessage(error));
     }
   }
 
-  Future<void> delete(String id) async {
-    final all = await _getAll();
-    all.removeWhere((t) => t.id == id);
-    await _saveAll(all);
+  // GET: Mengambil satu transaksi berdasarkan ID.
+  Future<TransactionModel> getTransaction(String id) async {
+    try {
+      final response = await _dio.get('/transactions/$id');
+
+      return TransactionModel.fromJson(
+        Map<String, dynamic>.from(response.data),
+      );
+    } on DioException catch (error) {
+      throw Exception(_getErrorMessage(error));
+    }
+  }
+
+  // POST: Menambahkan transaksi baru.
+  Future<TransactionModel> createTransaction({
+    required String categoryId,
+    required String title,
+    required double amount,
+    required DateTime date,
+    String? note,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/transactions',
+        data: {
+          'categoryId': categoryId,
+          'title': title,
+          'amount': amount.toString(),
+          'date': date.toIso8601String(),
+          'note': note,
+        },
+      );
+
+      return TransactionModel.fromJson(
+        Map<String, dynamic>.from(response.data),
+      );
+    } on DioException catch (error) {
+      throw Exception(_getErrorMessage(error));
+    }
+  }
+
+  // PATCH: Mengubah transaksi.
+  Future<TransactionModel> updateTransaction({
+    required String id,
+    String? categoryId,
+    String? title,
+    double? amount,
+    DateTime? date,
+    String? note,
+  }) async {
+    try {
+      final response = await _dio.patch(
+        '/transactions/$id',
+        data: {
+          if (categoryId != null) 'categoryId': categoryId,
+          if (title != null) 'title': title,
+          if (amount != null) 'amount': amount.toString(),
+          if (date != null) 'date': date.toIso8601String(),
+          if (note != null) 'note': note,
+        },
+      );
+
+      return TransactionModel.fromJson(
+        Map<String, dynamic>.from(response.data),
+      );
+    } on DioException catch (error) {
+      throw Exception(_getErrorMessage(error));
+    }
+  }
+
+  // DELETE: Menghapus transaksi.
+  Future<void> deleteTransaction(String id) async {
+    try {
+      await _dio.delete('/transactions/$id');
+    } on DioException catch (error) {
+      throw Exception(_getErrorMessage(error));
+    }
+  }
+
+  // Mengambil pesan error dari backend.
+  String _getErrorMessage(DioException error) {
+    final responseData = error.response?.data;
+
+    if (responseData is Map) {
+      final message = responseData['message'];
+
+      if (message is List) {
+        return message.join(', ');
+      }
+
+      if (message is String) {
+        return message;
+      }
+    }
+
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError) {
+      return 'Tidak dapat terhubung ke server';
+    }
+
+    return 'Terjadi kesalahan saat mengakses transaksi';
   }
 }

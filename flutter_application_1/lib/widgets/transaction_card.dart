@@ -18,13 +18,14 @@ class TransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isIncome = transaction.type == 'income';
+    final isIncome = transaction.categoryType == 'INCOME';
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor:
-              isIncome ? Colors.green.shade100 : Colors.red.shade100,
+          backgroundColor: isIncome
+              ? Colors.green.shade100
+              : Colors.red.shade100,
           child: Icon(
             isIncome ? Icons.arrow_downward : Icons.arrow_upward,
             color: isIncome ? Colors.green : Colors.red,
@@ -35,7 +36,7 @@ class TransactionCard extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
-          '${transaction.category} • '
+          '${transaction.categoryName} • '
           '${DateFormat('dd MMM yyyy').format(transaction.date)}',
         ),
         trailing: Column(
@@ -55,14 +56,12 @@ class TransactionCard extends StatelessWidget {
               children: [
                 InkWell(
                   onTap: onEdit,
-                  child: const Icon(Icons.edit,
-                      size: 18, color: Colors.blue),
+                  child: const Icon(Icons.edit, size: 18, color: Colors.blue),
                 ),
                 const SizedBox(width: 8),
                 InkWell(
                   onTap: onDelete,
-                  child: const Icon(Icons.delete,
-                      size: 18, color: Colors.red),
+                  child: const Icon(Icons.delete, size: 18, color: Colors.red),
                 ),
               ],
             ),

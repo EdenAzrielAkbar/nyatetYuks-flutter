@@ -25,12 +25,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _load() async {
     final user = await _authService.getCurrentUser();
+
+    if (!mounted) return;
+
     if (user != null) {
-      final t = await _transactionService.getByUser(user.id);
+      final transactions = await _transactionService.getTransactions();
+
+      if (!mounted) return;
+
       setState(() {
         _fullName = user.fullName;
         _username = user.username;
-        _totalTransactions = t.length;
+        _totalTransactions = transactions.length;
       });
     }
   }
@@ -48,10 +54,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Logout',
-              style: TextStyle(color: Colors.red),
-            ),
+            child: const Text('Logout', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -98,10 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Center(
             child: Text(
               _fullName,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(height: 4),
