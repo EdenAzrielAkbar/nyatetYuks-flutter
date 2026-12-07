@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import 'login_screen.dart';
 import '../models/category_model.dart';
 import '../services/category_service.dart';
+import 'category_management_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -243,7 +244,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               onTap: () {
                                 setSheetState(() {
                                   isIncome = false;
-                                  category = 'Makanan';
+
+                                  final available = _categories
+                                      .where((item) => item.type == 'EXPENSE')
+                                      .toList();
+
+                                  category = available.isNotEmpty
+                                      ? available.first.name
+                                      : '';
                                 });
                               },
                             ),
@@ -257,7 +265,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               onTap: () {
                                 setSheetState(() {
                                   isIncome = true;
-                                  category = 'Gaji';
+
+                                  final available = _categories
+                                      .where((item) => item.type == 'INCOME')
+                                      .toList();
+
+                                  category = available.isNotEmpty
+                                      ? available.first.name
+                                      : '';
                                 });
                               },
                             ),
@@ -333,7 +348,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
                             if (title.isEmpty ||
                                 amount == null ||
-                                amount <= 0) {
+                                amount <= 0 ||
+                                category.isEmpty) {
                               ScaffoldMessenger.of(sheetContext).showSnackBar(
                                 const SnackBar(
                                   content: Text(
@@ -1886,6 +1902,7 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
         const SizedBox(height: 9),
+
         _profileMenuTile(
           icon: Icons.notifications_none_rounded,
           title: 'Notifikasi',
@@ -1903,7 +1920,24 @@ class _HomeScreenState extends State<HomeScreen> {
             setState(() => _notificationsEnabled = !_notificationsEnabled);
           },
         ),
+        const SizedBox(height: 9),
+
+        // TAMBAHKAN MENU INI
+        _profileMenuTile(
+          icon: Icons.category_outlined,
+          title: 'Manajemen Kategori',
+          subtitle: 'Tambah dan kelola kategori transaksi',
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const CategoryManagementScreen(),
+              ),
+            );
+          },
+        ),
         const SizedBox(height: 24),
+
         const Text(
           'LAINNYA',
           style: TextStyle(
@@ -1913,6 +1947,7 @@ class _HomeScreenState extends State<HomeScreen> {
             letterSpacing: 1,
           ),
         ),
+
         const SizedBox(height: 10),
         _profileMenuTile(
           icon: Icons.info_outline_rounded,

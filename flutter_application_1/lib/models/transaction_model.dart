@@ -1,44 +1,46 @@
 class TransactionModel {
   final String id;
-  final String userId;
+  final String categoryId;
+  final String categoryName;
+  final String categoryType;
   final String title;
   final double amount;
-  final String type; // 'income' atau 'expense'
-  final String category;
   final DateTime date;
   final String? note;
 
   TransactionModel({
     required this.id,
-    required this.userId,
+    required this.categoryId,
+    required this.categoryName,
+    required this.categoryType,
     required this.title,
     required this.amount,
-    required this.type,
-    required this.category,
     required this.date,
     this.note,
   });
 
+  // Data untuk dikirim ke NestJS saat membuat atau mengubah transaksi.
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'userId': userId,
-        'title': title,
-        'amount': amount,
-        'type': type,
-        'category': category,
-        'date': date.toIso8601String(),
-        'note': note,
-      };
+    'categoryId': categoryId,
+    'title': title,
+    'amount': amount.toString(),
+    'date': date.toIso8601String(),
+    'note': note,
+  };
 
-  factory TransactionModel.fromJson(Map<String, dynamic> json) =>
-      TransactionModel(
-        id: json['id'],
-        userId: json['userId'],
-        title: json['title'],
-        amount: (json['amount'] as num).toDouble(),
-        type: json['type'],
-        category: json['category'],
-        date: DateTime.parse(json['date']),
-        note: json['note'],
-      );
+  // Mengubah respons JSON dari NestJS menjadi TransactionModel.
+  factory TransactionModel.fromJson(Map<String, dynamic> json) {
+    final category = json['category'] as Map<String, dynamic>?;
+
+    return TransactionModel(
+      id: json['id'].toString(),
+      categoryId: (json['categoryId'] ?? category?['id']).toString(),
+      categoryName: category?['name']?.toString() ?? '',
+      categoryType: category?['type']?.toString() ?? '',
+      title: json['title'].toString(),
+      amount: double.parse(json['amount'].toString()),
+      date: DateTime.parse(json['date'].toString()),
+      note: json['note']?.toString(),
+    );
+  }
 }
