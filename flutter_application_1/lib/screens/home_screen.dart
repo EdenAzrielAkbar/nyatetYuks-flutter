@@ -159,7 +159,6 @@ class _HomeScreenState extends State<HomeScreen> {
   String _profileName = 'Memuat profil...';
   String _profileUsername = '';
   bool _profileLoading = true;
-  bool _notificationsEnabled = true;
 
   final List<_Transaction> _transactions = [];
 
@@ -2178,16 +2177,18 @@ class _HomeScreenState extends State<HomeScreen> {
         _profileMenuTile(
           icon: Icons.notifications_none_rounded,
           title: 'Notifikasi',
-          subtitle: _notificationsEnabled
-              ? 'Notifikasi aktif'
-              : 'Notifikasi nonaktif',
-          trailing: Switch(
-            value: _notificationsEnabled,
-            activeColor: primary,
-            onChanged: (value) {
-              setState(() => _notificationsEnabled = value);
-            },
-          ),
+          subtitle: 'Fitur notifikasi belum tersedia',
+          trailing: const Icon(Icons.info_outline_rounded, color: textMuted),
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Fitur notifikasi akan tersedia pada pembaruan berikutnya.',
+                ),
+              ),
+            );
+          },
+        ),
           onTap: () {
             setState(() => _notificationsEnabled = !_notificationsEnabled);
           },

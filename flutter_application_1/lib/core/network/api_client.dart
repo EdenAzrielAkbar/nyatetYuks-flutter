@@ -2,7 +2,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiClient {
-  static const String baseUrl = 'http://localhost:3000';
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:3000',
+  );
   static const String _tokenKey = 'access_token';
 
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
@@ -27,7 +30,6 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           try {
-            // Endpoint login dan register tidak memerlukan JWT.
             final isAuthEndpoint =
                 options.path == '/auth/login' ||
                 options.path == '/auth/register';

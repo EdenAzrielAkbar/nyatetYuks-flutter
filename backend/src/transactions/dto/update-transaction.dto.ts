@@ -21,7 +21,11 @@ export class UpdateTransactionDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d+(\.\d{1,2})?$/)
+  @MaxLength(16)
+  @Matches(/^(?=.*[1-9])\d{1,13}(\.\d{1,2})?$/, {
+    message:
+      'amount harus lebih dari 0, maksimal 13 digit sebelum desimal dan 2 digit desimal',
+  })
   amount?: string;
 
   @IsOptional()
@@ -30,5 +34,6 @@ export class UpdateTransactionDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   note?: string;
 }

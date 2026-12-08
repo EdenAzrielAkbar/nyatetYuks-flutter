@@ -1,18 +1,28 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
-import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
+import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // CORS configuration for Flutter Web
+  const configuredOrigins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const isProduction = process.env.NODE_ENV === 'production';
+
   const corsOptions: CorsOptions = {
     origin: (origin, callback) => {
-      const allowedOrigin =
-        !origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+      const isLocalDevelopmentOrigin =
+        !isProduction &&
+        !!origin &&
+        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+      const isConfiguredOrigin = !!origin && configuredOrigins.includes(origin);
 
-      if (allowedOrigin) {
+      // Requests without an Origin header are commonly sent by native apps
+      // and command-line clients, which do not rely on browser CORS.
+      if (!origin || isConfiguredOrigin || isLocalDevelopmentOrigin) {
         callback(null, true);
       } else {
         callback(new Error('Origin tidak diizinkan oleh CORS'), false);
@@ -23,8 +33,6 @@ async function bootstrap() {
   };
 
   app.enableCors(corsOptions);
-
-  // Global Validation Pipe
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -33,8 +41,7 @@ async function bootstrap() {
     }),
   );
 
-  // Start server
   await app.listen(process.env.PORT ?? 3000);
 }
 
-bootstrap();
+void bootstrap();
