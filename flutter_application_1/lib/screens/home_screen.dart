@@ -1790,10 +1790,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     if (shouldLogout == true && mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+      try {
+        await _authService.logout();
+        if (!mounted) return;
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (route) => false,
+        );
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal keluar dari akun: $error'), backgroundColor: Colors.redAccent),
+        );
+      }
     }
   }
 
@@ -1917,6 +1926,97 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _showEditProfileDialog() async {
+    final nameController = TextEditingController(text: _profileName);
+    final usernameController = TextEditingController(text: _profileUsername);
+    final passwordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
+    bool isSaving = false;
+    bool obscurePassword = true;
+    bool obscureConfirmation = true;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Informasi akun'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameController, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Nama lengkap', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                TextField(controller: usernameController, decoration: const InputDecoration(labelText: 'Username', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: passwordController,
+                  obscureText: obscurePassword,
+                  decoration: InputDecoration(
+                    labelText: 'Password baru (opsional)',
+                    helperText: 'Kosongkan jika tidak ingin mengganti password',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(icon: Icon(obscurePassword ? Icons.visibility : Icons.visibility_off), onPressed: () => setDialogState(() => obscurePassword = !obscurePassword)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirmPasswordController,
+                  obscureText: obscureConfirmation,
+                  decoration: InputDecoration(
+                    labelText: 'Konfirmasi password baru',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(icon: Icon(obscureConfirmation ? Icons.visibility : Icons.visibility_off), onPressed: () => setDialogState(() => obscureConfirmation = !obscureConfirmation)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: isSaving ? null : () => Navigator.pop(dialogContext), child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: isSaving ? null : () async {
+                final fullName = nameController.text.trim();
+                final username = usernameController.text.trim();
+                final password = passwordController.text;
+                if (fullName.isEmpty || username.isEmpty) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('Nama lengkap dan username wajib diisi')));
+                  return;
+                }
+                if (password.isNotEmpty && password.length < 8) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('Password minimal 8 karakter')));
+                  return;
+                }
+                if (password != confirmPasswordController.text) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('Konfirmasi password tidak sama')));
+                  return;
+                }
+                setDialogState(() => isSaving = true);
+                try {
+                  final profile = await _authService.updateProfile(fullName: fullName, username: username, password: password.isEmpty ? null : password);
+                  if (!mounted) return;
+                  setState(() {
+                    _profileName = profile['fullName']?.toString() ?? fullName;
+                    _profileUsername = profile['username']?.toString() ?? username;
+                  });
+                  Navigator.pop(dialogContext);
+                  ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Informasi akun berhasil diperbarui'), backgroundColor: primary));
+                } catch (error) {
+                  setDialogState(() => isSaving = false);
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text('Gagal memperbarui akun: $error')));
+                }
+              },
+              child: isSaving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameController.dispose();
+    usernameController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+  }
+
   Widget _buildProfile() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 35),
@@ -2010,25 +2110,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _profileMenuTile(
           icon: Icons.person_outline_rounded,
           title: 'Informasi akun',
-          subtitle: 'Informasi akun akan terhubung ke backend',
-          onTap: () {
-            showDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: const Text('Informasi akun'),
-                content: const Text(
-                  'Data nama lengkap, username, dan email belum tersedia di halaman ini. '
-                  'Bagian ini bisa dihubungkan setelah API profil dari backend siap.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('Mengerti'),
-                  ),
-                ],
-              ),
-            );
-          },
+          subtitle: 'Ubah nama lengkap, username, dan password',
+          onTap: _showEditProfileDialog,
         ),
         const SizedBox(height: 9),
 
