@@ -962,7 +962,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(color: textMuted, fontSize: 12),
                   ),
                   SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'NyatetYukzs',
                     style: TextStyle(
                       color: textDark,
