@@ -50,6 +50,33 @@ class AuthService {
     return 'Terjadi kesalahan. Silakan coba lagi.';
   }
 
+  // MEMPERBARUI PROFIL PENGGUNA
+  Future<Map<String, dynamic>> updateProfile({
+    required String fullName,
+    required String username,
+    String? password,
+  }) async {
+    try {
+      final response = await _dio.patch(
+        '/users/me',
+        data: {
+          'fullName': fullName.trim(),
+          'username': username.trim(),
+          if (password != null && password.isNotEmpty) 'password': password,
+        },
+      );
+
+      final profile = Map<String, dynamic>.from(response.data);
+      final user = UserModel.fromJson(profile);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_currentUserKey, jsonEncode(user.toJson()));
+
+      return profile;
+    } on DioException catch (error) {
+      throw Exception(_getErrorMessage(error));
+    }
+  }
+
   // REGISTER
   Future<String?> register({
     required String username,
