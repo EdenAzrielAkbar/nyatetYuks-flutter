@@ -2189,10 +2189,6 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           },
         ),
-          onTap: () {
-            setState(() => _notificationsEnabled = !_notificationsEnabled);
-          },
-        ),
         const SizedBox(height: 9),
 
         // TAMBAHKAN MENU INI
