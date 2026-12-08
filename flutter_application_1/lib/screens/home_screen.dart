@@ -152,6 +152,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String _searchQuery = '';
   String _selectedCategory = 'Semua';
   String _statisticsPeriod = 'Mingguan';
+  DateTime? _historyStartDate;
+  DateTime? _historyEndDate;
   final AuthService _authService = AuthService();
 
   String _profileName = 'Memuat profil...';
@@ -1123,11 +1125,19 @@ class _HomeScreenState extends State<HomeScreen> {
       final matchesCategory =
           _selectedCategory == 'Semua' || item.category == _selectedCategory;
 
-      final matchesSearch = item.title.toLowerCase().contains(
-        _searchQuery.toLowerCase(),
-      );
+      final query = _searchQuery.toLowerCase();
+      final matchesSearch = query.isEmpty ||
+          item.title.toLowerCase().contains(query) ||
+          item.category.toLowerCase().contains(query) ||
+          (item.note?.toLowerCase().contains(query) ?? false);
+      final transactionDate = _dateOnly(item.date);
+      final matchesStartDate = _historyStartDate == null ||
+          !transactionDate.isBefore(_dateOnly(_historyStartDate!));
+      final matchesEndDate = _historyEndDate == null ||
+          !transactionDate.isAfter(_dateOnly(_historyEndDate!));
 
-      return matchesType && matchesCategory && matchesSearch;
+      return matchesType && matchesCategory && matchesSearch &&
+          matchesStartDate && matchesEndDate;
     }).toList()..sort((a, b) => b.date.compareTo(a.date));
 
     final income = filtered
@@ -1266,6 +1276,56 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() => _selectedCategory = value);
             }
           },
+        ),
+
+        const SizedBox(height: 12),
+
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(now.year + 5),
+                    initialDateRange: _historyStartDate != null && _historyEndDate != null
+                        ? DateTimeRange(start: _historyStartDate!, end: _historyEndDate!)
+                        : null,
+                    helpText: 'Pilih rentang tanggal transaksi',
+                    cancelText: 'Batal',
+                    confirmText: 'Terapkan',
+                  );
+                  if (picked != null && mounted) {
+                    setState(() {
+                      _historyStartDate = picked.start;
+                      _historyEndDate = picked.end;
+                    });
+                  }
+                },
+                icon: const Icon(Icons.date_range_outlined),
+                label: Text(
+                  _historyStartDate == null
+                      ? 'Filter tanggal'
+                      : '${_historyStartDate!.day}/${_historyStartDate!.month}/${_historyStartDate!.year} - ${_historyEndDate!.day}/${_historyEndDate!.month}/${_historyEndDate!.year}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            if (_historyStartDate != null) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Hapus filter tanggal',
+                onPressed: () => setState(() {
+                  _historyStartDate = null;
+                  _historyEndDate = null;
+                }),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ],
         ),
 
         const SizedBox(height: 22),
