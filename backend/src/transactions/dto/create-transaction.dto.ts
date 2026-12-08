@@ -18,7 +18,7 @@ export class CreateTransactionDto {
   title: string;
 
   @IsString()
-  @Matches(/^\\d+(\\.\\d{1,2})?$/, {
+  @Matches(/^\d+(\.\d{1,2})?$/, {
     message: 'amount harus berupa angka positif dengan maksimal 2 desimal',
   })
   amount: string;

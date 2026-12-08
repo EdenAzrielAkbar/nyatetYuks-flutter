@@ -5,6 +5,8 @@ import 'login_screen.dart';
 import '../models/category_model.dart';
 import '../services/category_service.dart';
 import 'category_management_screen.dart';
+import '../models/transaction_model.dart';
+import '../services/transaction_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,22 +16,73 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _Transaction {
+  final String id;
+  final String categoryId;
   final String title;
   final String category;
   final int amount;
   final bool isIncome;
   final DateTime date;
+  final String? note;
 
   const _Transaction({
+    this.id = '',
+    this.categoryId = '',
     required this.title,
     required this.category,
     required this.amount,
     required this.isIncome,
     required this.date,
+    this.note,
   });
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  Future<void> _loadTransactions() async {
+    try {
+      setState(() {
+        _transactionsLoading = true;
+        _transactionsError = null;
+      });
+
+      final data = await _transactionService.getTransactions();
+
+      if (!mounted) return;
+
+      setState(() {
+        _transactions
+          ..clear()
+          ..addAll(
+            data.map(
+              (TransactionModel item) => _Transaction(
+                id: item.id,
+                categoryId: item.categoryId,
+                title: item.title,
+                category: item.categoryName,
+                amount: item.amount.round(),
+                isIncome: item.categoryType == 'INCOME',
+                date: item.date,
+                note: item.note,
+              ),
+            ),
+          );
+
+        _transactions.sort((a, b) => b.date.compareTo(a.date));
+
+        _transactionsLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _transactionsLoading = false;
+        _transactionsError = error.toString();
+      });
+
+      debugPrint('GAGAL MEMUAT TRANSAKSI: $error');
+    }
+  }
+
   static const Color primary = Color(0xFF087F73);
   static const Color darkGreen = Color(0xFF075B53);
   static const Color background = Color(0xFFF2F7F6);
@@ -67,6 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadProfile();
     _loadCategories();
+    _loadTransactions();
   }
 
   Future<void> _loadProfile() async {
@@ -105,44 +159,12 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _profileLoading = true;
   bool _notificationsEnabled = true;
 
-  final List<_Transaction> _transactions = [
-    _Transaction(
-      title: 'Gaji bulanan',
-      category: 'Pemasukan',
-      amount: 5000000,
-      isIncome: true,
-      date: DateTime.now(),
-    ),
-    _Transaction(
-      title: 'Makan siang',
-      category: 'Makanan',
-      amount: 35000,
-      isIncome: false,
-      date: DateTime.now(),
-    ),
-    _Transaction(
-      title: 'Transportasi',
-      category: 'Transportasi',
-      amount: 50000,
-      isIncome: false,
-      date: DateTime.now(),
-    ),
-    _Transaction(
-      title: 'Freelance',
-      category: 'Pemasukan',
-      amount: 2000000,
-      isIncome: true,
-      date: DateTime.now().subtract(const Duration(days: 1)),
-    ),
-    _Transaction(
-      title: 'Belanja bulanan',
-      category: 'Belanja',
-      amount: 1665000,
-      isIncome: false,
-      date: DateTime.now().subtract(const Duration(days: 1)),
-    ),
-  ];
+  final List<_Transaction> _transactions = [];
 
+  final TransactionService _transactionService = TransactionService();
+
+  bool _transactionsLoading = true;
+  String? _transactionsError;
   int get _totalIncome {
     return _transactions
         .where((item) => item.isIncome)
@@ -165,10 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'Rp$formatted';
   }
 
-  Future<void> _showAddTransaction({
-    _Transaction? transaction,
-    int? transactionIndex,
-  }) async {
+  Future<void> _showAddTransaction({_Transaction? transaction}) async {
     final isEditing = transaction != null;
 
     final titleController = TextEditingController(
@@ -177,6 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final amountController = TextEditingController(
       text: transaction?.amount.toString() ?? '',
     );
+    final noteController = TextEditingController(text: transaction?.note ?? '');
 
     bool isIncome = transaction?.isIncome ?? false;
     String category = transaction?.category ?? (isIncome ? 'Gaji' : 'Makanan');
@@ -303,6 +323,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
                       const SizedBox(height: 14),
 
+                      TextField(
+                        controller: noteController,
+                        minLines: 2,
+                        maxLines: 4,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: _decoration(
+                          'Catatan (opsional)',
+                          Icons.notes_outlined,
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
+
                       DropdownButtonFormField<String>(
                         initialValue:
                             categories.any((item) => item.name == category)
@@ -349,7 +382,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (title.isEmpty ||
                                 amount == null ||
                                 amount <= 0 ||
-                                category.isEmpty) {
+                                category.isEmpty ||
+                                categories.isEmpty) {
                               ScaffoldMessenger.of(sheetContext).showSnackBar(
                                 const SnackBar(
                                   content: Text(
@@ -360,14 +394,23 @@ class _HomeScreenState extends State<HomeScreen> {
                               return;
                             }
 
+                            final selectedCategory = categories.firstWhere(
+                              (item) => item.name == category,
+                            );
+
                             Navigator.pop(
                               sheetContext,
                               _Transaction(
+                                id: transaction?.id ?? '',
+                                categoryId: selectedCategory.id,
                                 title: title,
-                                category: category,
+                                category: selectedCategory.name,
                                 amount: amount,
                                 isIncome: isIncome,
                                 date: transaction?.date ?? DateTime.now(),
+                                note: noteController.text.trim().isEmpty
+                                    ? null
+                                    : noteController.text.trim(),
                               ),
                             );
                           },
@@ -399,29 +442,53 @@ class _HomeScreenState extends State<HomeScreen> {
 
     titleController.dispose();
     amountController.dispose();
+    noteController.dispose();
 
     if (result != null && mounted) {
-      setState(() {
-        if (isEditing &&
-            transactionIndex != null &&
-            transactionIndex >= 0 &&
-            transactionIndex < _transactions.length) {
-          _transactions[transactionIndex] = result;
-        } else if (!isEditing) {
-          _transactions.insert(0, result);
+      try {
+        if (isEditing) {
+          await _transactionService.updateTransaction(
+            id: transaction.id,
+            categoryId: result.categoryId,
+            title: result.title,
+            amount: result.amount.toDouble(),
+            date: result.date,
+            note: result.note ?? '',
+          );
+        } else {
+          await _transactionService.createTransaction(
+            categoryId: result.categoryId,
+            title: result.title,
+            amount: result.amount.toDouble(),
+            date: result.date,
+            note: result.note,
+          );
         }
-      });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isEditing
-                ? 'Transaksi berhasil diperbarui'
-                : 'Transaksi berhasil ditambahkan',
+        await _loadTransactions();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isEditing
+                  ? 'Transaksi berhasil diperbarui'
+                  : 'Transaksi berhasil ditambahkan',
+            ),
+            backgroundColor: primary,
           ),
-          backgroundColor: primary,
-        ),
-      );
+        );
+      } catch (error) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan transaksi: $error'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     }
   }
 
@@ -467,16 +534,28 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     if (shouldDelete == true && mounted) {
-      setState(() {
-        _transactions.remove(item);
-      });
+      try {
+        await _transactionService.deleteTransaction(item.id);
+        await _loadTransactions();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Transaksi berhasil dihapus'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Transaksi berhasil dihapus'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      } catch (error) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menghapus transaksi: $error'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     }
   }
 
@@ -753,17 +832,47 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 5),
                 Text(
                   '${item.category} • ${_dateLabel(item.date)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: textMuted),
                 ),
+                if (item.note != null && item.note!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.notes_outlined,
+                        size: 13,
+                        color: textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          item.note!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
 
-          const SizedBox(width: 5),
+          const SizedBox(width: 8),
 
-          Flexible(
+          SizedBox(
+            width: 112,
             child: Text(
               '${item.isIncome ? '+' : '-'}${_rupiah(item.amount)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
               style: TextStyle(
                 fontSize: 12,
@@ -773,46 +882,45 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          PopupMenuButton<String>(
-            padding: EdgeInsets.zero,
-            icon: const Icon(Icons.more_vert, color: textMuted, size: 21),
-            onSelected: (value) {
-              final index = _transactions.indexOf(item);
-
-              if (index == -1) return;
-
-              if (value == 'edit') {
-                _showAddTransaction(transaction: item, transactionIndex: index);
-              } else if (value == 'delete') {
-                _showDeleteConfirmation(item);
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem<String>(
-                value: 'edit',
-                child: Row(
-                  children: [
-                    Icon(Icons.edit_outlined, size: 19, color: primary),
-                    SizedBox(width: 10),
-                    Text('Edit'),
-                  ],
+          SizedBox(
+            width: 34,
+            child: PopupMenuButton<String>(
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.more_vert, color: textMuted, size: 21),
+              onSelected: (value) {
+                if (value == 'edit') {
+                  _showAddTransaction(transaction: item);
+                } else if (value == 'delete') {
+                  _showDeleteConfirmation(item);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem<String>(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined, size: 19, color: primary),
+                      SizedBox(width: 10),
+                      Text('Edit'),
+                    ],
+                  ),
                 ),
-              ),
-              const PopupMenuItem<String>(
-                value: 'delete',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.delete_outline,
-                      size: 19,
-                      color: Colors.redAccent,
-                    ),
-                    SizedBox(width: 10),
-                    Text('Hapus', style: TextStyle(color: Colors.redAccent)),
-                  ],
+                const PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_outline,
+                        size: 19,
+                        color: Colors.redAccent,
+                      ),
+                      SizedBox(width: 10),
+                      Text('Hapus', style: TextStyle(color: Colors.redAccent)),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -964,7 +1072,28 @@ class _HomeScreenState extends State<HomeScreen> {
 
         const SizedBox(height: 5),
 
-        if (recentTransactions.isEmpty)
+        if (_transactionsLoading)
+          const Padding(
+            padding: EdgeInsets.all(25),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_transactionsError != null)
+          Padding(
+            padding: const EdgeInsets.all(25),
+            child: Column(
+              children: [
+                const Text(
+                  'Gagal memuat transaksi.',
+                  style: TextStyle(color: textMuted),
+                ),
+                TextButton(
+                  onPressed: _loadTransactions,
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            ),
+          )
+        else if (recentTransactions.isEmpty)
           const Padding(
             padding: EdgeInsets.all(25),
             child: Text(
