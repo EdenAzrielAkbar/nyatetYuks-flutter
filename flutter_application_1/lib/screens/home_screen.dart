@@ -956,12 +956,12 @@ class _HomeScreenState extends State<HomeScreen> {
             const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  const Text(
+                children: [
+                  Text(
                     'Halo, Selamat Datang 👋',
                     style: TextStyle(color: textMuted, fontSize: 12),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   const Text(
                     'NyatetYukzs',
                     style: TextStyle(
