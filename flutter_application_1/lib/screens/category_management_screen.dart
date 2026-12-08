@@ -105,6 +105,9 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
 
                             if (!mounted) return;
 
+                            if (!dialogContext.mounted) return;
+
+
                             Navigator.pop(dialogContext);
                             await _loadCategories();
 
@@ -231,6 +234,9 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                             );
 
                             if (!mounted) return;
+
+                            if (!dialogContext.mounted) return;
+
 
                             Navigator.pop(dialogContext);
                             await _loadCategories();

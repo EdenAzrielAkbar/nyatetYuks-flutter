@@ -953,10 +953,10 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Row(
           children: [
-            Expanded(
+            const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                children: const [
                   const Text(
                     'Halo, Selamat Datang 👋',
                     style: TextStyle(color: textMuted, fontSize: 12),
@@ -2052,7 +2052,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 setDialogState(() => isSaving = true);
                 try {
                   final profile = await _authService.updateProfile(fullName: fullName, username: username, password: password.isEmpty ? null : password);
-                  if (!mounted) return;
+                  if (!mounted || !dialogContext.mounted) return;
                   setState(() {
                     _profileName = profile['fullName']?.toString() ?? fullName;
                     _profileUsername = profile['username']?.toString() ?? username;
@@ -2060,6 +2060,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Navigator.pop(dialogContext);
                   ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Informasi akun berhasil diperbarui'), backgroundColor: primary));
                 } catch (error) {
+                  if (!dialogContext.mounted) return;
                   setDialogState(() => isSaving = false);
                   ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text('Gagal memperbarui akun: $error')));
                 }
